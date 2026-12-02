@@ -78,6 +78,20 @@ export const addTestimonial = ({ nome, texto, imagem }) =>
   addDoc(collection(db, 'depoimentos'), { nome, texto, imagem: imagem || '', criadoEm: serverTimestamp() });
 export const removeTestimonial = id => deleteDoc(doc(db, 'depoimentos', id));
 
+// ---- Fotos dos produtos (leitura pública, escrita somente admin). Cada doc: fotos/{id} = { imagem: dataURL } ----
+export function watchPhotos(cb, onError) {
+  return onSnapshot(collection(db, 'fotos'), snap => {
+    const m = {}; snap.docs.forEach(d => { const v = d.data(); if (v && v.imagem) m[d.id] = v.imagem; }); cb(m);
+  }, onError);
+}
+export async function listPhotos() {
+  const snap = await getDocs(collection(db, 'fotos')), m = {};
+  snap.docs.forEach(d => { const v = d.data(); if (v && v.imagem) m[d.id] = v.imagem; });
+  return m;
+}
+export const savePhoto = (id, imagem) => setDoc(doc(db, 'fotos', id), { imagem, atualizadoEm: serverTimestamp() });
+export const removePhoto = id => deleteDoc(doc(db, 'fotos', id));
+
 // ---- Pedidos ----
 export const ORDER_STATUS = {
   aguardando_pagamento: 'Aguardando pagamento',

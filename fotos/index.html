@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Fotos dos produtos — painel do administrador · Cartas da Dama</title>
+<script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-[#1f070e] text-rose-50 min-h-screen p-5">
+<main class="max-w-4xl mx-auto">
+  <nav class="mb-8 pb-5 border-b border-[#d9b45f]/20">
+  <div class="flex flex-nowrap items-center gap-1.5 text-[13px] whitespace-nowrap overflow-x-auto pb-1 [scrollbar-width:none]">
+    <a href="../" class="group shrink-0 inline-flex items-center gap-1.5 pl-1 pr-3 py-1 rounded-full bg-gradient-to-r from-[#531326] to-[#3a0d1a] border border-[#d9b45f]/40 text-[#ecd49a] font-semibold text-sm shadow-lg shadow-black/40 hover:border-[#d9b45f] hover:from-[#6e1a33] transition"><span class="w-6 h-6 rounded-full bg-[#d9b45f] text-[#1f070e] flex items-center justify-center group-hover:-translate-x-0.5 transition">←</span>Voltar</a>
+    <a href="../pedidos/" class="shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-[#d9b45f]/25 text-rose-100/80 hover:border-[#d9b45f]/70 hover:bg-[#d9b45f]/10 hover:text-[#ecd49a] transition"><span>🛍️</span>Pedidos</a>
+    <a href="../precos/" class="shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-[#d9b45f]/25 text-rose-100/80 hover:border-[#d9b45f]/70 hover:bg-[#d9b45f]/10 hover:text-[#ecd49a] transition"><span>💲</span>Preços</a>
+    <a href="../clientes/" class="shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-[#d9b45f]/25 text-rose-100/80 hover:border-[#d9b45f]/70 hover:bg-[#d9b45f]/10 hover:text-[#ecd49a] transition"><span>👥</span>Clientes</a>
+    <a href="../depoimentos/" class="shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-[#d9b45f]/25 text-rose-100/80 hover:border-[#d9b45f]/70 hover:bg-[#d9b45f]/10 hover:text-[#ecd49a] transition"><span>📝</span>Depoimentos</a>
+    <span aria-current="page" class="shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#d9b45f] text-[#1f070e] font-bold shadow-lg shadow-[#d9b45f]/20"><span>📷</span>Fotos</span>
+  </div>
+  </nav>
+  <h1 class="text-2xl font-bold text-[#d9b45f]">Fotos dos produtos</h1>
+  <p id="gate" class="mt-6 text-rose-100/70">Verificando acesso…</p>
+
+  <section id="panel" class="hidden">
+    <p class="text-sm text-rose-100/60 mt-1">Clique em <b>Trocar foto</b> para enviar uma imagem nova (JPG, PNG ou WEBP). Ela aparece no site na hora. <b>Voltar ao original</b> restaura a foto que veio com o site.</p>
+    <div id="groups" class="mt-6 space-y-10"></div>
+    <p id="msg" class="mt-6 text-sm min-h-[1.25rem]"></p>
+  </section>
+</main>
+<input id="picker" type="file" accept="image/png,image/jpeg,image/webp" class="hidden">
+
+<script type="module">
+import { configured, onUser, watchPhotos, savePhoto, removePhoto, fileToJpegDataUrl } from '../firebase.js';
+const $ = id => document.getElementById(id);
+const msg = (t, ok = true) => { $('msg').textContent = t; $('msg').className = 'mt-6 text-sm min-h-[1.25rem] ' + (ok ? 'text-emerald-400' : 'text-red-400'); };
+
+const GROUPS = [
+  { title: '🌿 Produtos artesanais', items: [
+    ['sabonete', 'Sabonetes Holísticos', 'sabonetes.jpg'], ['vela', 'Vela da Intuição', 'velas.jpg'],
+    ['sache', 'Sachês para Banho', 'banhos.jpg'], ['cha', 'Frutas & Ervas para Chás', 'chas.jpg'], ['incenso', 'Incensos', 'incensos.jpg']] },
+  { title: '👕 Camisetas', items: ['Sonhe · Manifeste · Realize', 'Equilíbrio é também magia', 'Proteção é amor próprio', 'Tarô é a linguagem da alma', 'Conecte-se com a sua essência', 'Ervas · Cristais · Rituais']
+      .map((n, i) => ['camiseta-' + (i + 1), n, 'camiseta-modelo-' + (i + 1) + '.jpg']) },
+  { title: '☕ Canecas', items: ['Sonhe · Manifeste · Realize', 'Equilíbrio é também magia', 'Proteção é amor próprio', 'Tarô é a linguagem da alma', 'Conecte-se com a sua essência', 'Ervas · Cristais · Rituais']
+      .map((n, i) => ['caneca-' + (i + 1), n, 'caneca-modelo-' + (i + 1) + '.jpg']) }
+];
+let current = {}, target = null, busy = false;
+
+function render() {
+  $('groups').innerHTML = GROUPS.map(g => `
+    <div>
+      <h2 class="text-lg font-bold">${g.title}</h2>
+      <div class="mt-4 grid gap-4 grid-cols-2 sm:grid-cols-3">
+        ${g.items.map(([id, name, file]) => `
+          <div class="bg-[#3a0d1a] border border-[#d9b45f]/30 rounded-2xl p-3 flex flex-col">
+            <div class="rounded-xl overflow-hidden bg-[#1f070e] aspect-square flex items-center justify-center">
+              <img src="${current[id] || '../images/' + file}" alt="${name}" class="max-h-full max-w-full object-contain">
+            </div>
+            <p class="mt-2 text-sm font-semibold leading-snug">${name}</p>
+            <p class="text-[11px] ${current[id] ? 'text-emerald-400' : 'text-rose-100/40'}">${current[id] ? 'Foto trocada' : 'Foto original'}</p>
+            <button data-pick="${id}" class="mt-2 bg-[#d9b45f] text-[#1f070e] font-bold text-sm px-3 py-1.5 rounded-full hover:bg-[#ecd49a] disabled:opacity-50">Trocar foto</button>
+            ${current[id] ? `<button data-reset="${id}" class="mt-1.5 text-xs text-rose-100/70 underline hover:text-[#d9b45f]">Voltar ao original</button>` : ''}
+          </div>`).join('')}
+      </div>
+    </div>`).join('');
+}
+
+$('groups').addEventListener('click', async e => {
+  const pick = e.target.closest('[data-pick]'), reset = e.target.closest('[data-reset]');
+  if (busy) return;
+  if (pick) { target = pick.dataset.pick; $('picker').value = ''; $('picker').click(); }
+  if (reset) {
+    if (!confirm('Voltar para a foto original deste produto?')) return;
+    busy = true; msg('Restaurando…');
+    try { await removePhoto(reset.dataset.reset); msg('Foto original restaurada ✓'); }
+    catch (err) { msg(err.code === 'permission-denied' ? 'Sem permissão. Publique as regras novas no Firebase.' : (err.message || 'Erro'), false); }
+    finally { busy = false; }
+  }
+});
+
+$('picker').addEventListener('change', async () => {
+  const file = $('picker').files[0];
+  if (!file || !target) return;
+  busy = true; msg('Enviando…');
+  try {
+    const dataUrl = await fileToJpegDataUrl(file, 1000);
+    await savePhoto(target, dataUrl);
+    msg('Foto salva ✓ Já aparece no site.');
+  } catch (err) {
+    msg(err.code === 'permission-denied' ? 'Sem permissão. Publique as regras novas no Firebase e confirme que esta conta é admin.' : (err.message || 'Erro ao salvar'), false);
+  } finally { busy = false; target = null; }
+});
+
+onUser(state => {
+  if (!configured) { $('gate').textContent = 'O Firebase ainda não foi configurado.'; return; }
+  if (!state) { $('gate').innerHTML = 'Você precisa entrar para acessar. <a class="text-[#d9b45f] underline" href="../">Ir para o site e clicar em 🧙‍♀️ Entrar</a>.'; return; }
+  if (state.profile.role !== 'admin') { $('gate').textContent = 'Acesso restrito a administradores.'; return; }
+  $('gate').classList.add('hidden'); $('panel').classList.remove('hidden');
+  render();
+  watchPhotos(m => { current = m; render(); }, err => { $('gate').classList.remove('hidden'); $('gate').textContent = 'Erro ao carregar as fotos: ' + err.message; });
+});
+</script>
+</body>
+</html>

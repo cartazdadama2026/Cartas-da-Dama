@@ -244,6 +244,7 @@ tailwind.config = {
   <nav class="p-2">
     <a href="pedidos/" class="js-admin-only hidden flex items-center gap-3 px-3 py-2.5 rounded-xl text-rose-100/90 hover:bg-gold-400/10 hover:text-gold-300 transition"><span class="w-8 h-8 rounded-lg bg-gold-400/10 flex items-center justify-center">🛍️</span><span class="text-sm">Pedidos</span></a>
     <a href="precos/" class="js-admin-only hidden flex items-center gap-3 px-3 py-2.5 rounded-xl text-rose-100/90 hover:bg-gold-400/10 hover:text-gold-300 transition"><span class="w-8 h-8 rounded-lg bg-gold-400/10 flex items-center justify-center">💲</span><span class="text-sm">Preços</span></a>
+    <a href="fotos/" class="js-admin-only hidden flex items-center gap-3 px-3 py-2.5 rounded-xl text-rose-100/90 hover:bg-gold-400/10 hover:text-gold-300 transition"><span class="w-8 h-8 rounded-lg bg-gold-400/10 flex items-center justify-center">📷</span><span class="text-sm">Fotos dos produtos</span></a>
     <a href="clientes/" class="js-admin-only hidden flex items-center gap-3 px-3 py-2.5 rounded-xl text-rose-100/90 hover:bg-gold-400/10 hover:text-gold-300 transition"><span class="w-8 h-8 rounded-lg bg-gold-400/10 flex items-center justify-center">👥</span><span class="text-sm">Painel de clientes</span></a>
     <a href="depoimentos/" class="js-admin-only hidden flex items-center gap-3 px-3 py-2.5 rounded-xl text-rose-100/90 hover:bg-gold-400/10 hover:text-gold-300 transition"><span class="w-8 h-8 rounded-lg bg-gold-400/10 flex items-center justify-center">📝</span><span class="text-sm">Painel de depoimentos</span></a>
   </nav>
@@ -327,7 +328,7 @@ products.forEach(p => {
   // Para usar fotos reais, coloque os arquivos em images/ com os nomes acima.
   el.innerHTML = `
     <div class="aspect-[4/3] bg-gradient-to-br from-wine-700 via-wine-800 to-olive-600/60 flex items-center justify-center relative overflow-hidden">
-      <img src="images/${p.img}" alt="${p.title.replace(/^\S+\s/, '')}" class="absolute inset-0 w-full h-full object-cover" onerror="this.remove()"
+      <img data-foto="${p.id}" src="images/${p.img}" alt="${p.title.replace(/^\S+\s/, '')}" class="absolute inset-0 w-full h-full object-cover" onerror="this.remove()"
            onload="var i=this.parentNode.querySelector('i,svg');if(i)i.remove()">
       <i data-lucide="${p.icon}" class="w-12 h-12 text-gold-300 opacity-90"></i>
     </div>
@@ -361,7 +362,7 @@ shirtBlock.innerHTML = `
     ${shirts.map((name, i) => `
       <div class="flex flex-col items-center">
         <div class="w-full max-w-[300px] rounded-2xl overflow-hidden border border-gold-400/25 shadow-[0_14px_30px_rgba(0,0,0,.55)]">
-          <img src="images/camiseta-modelo-${i + 1}.jpg" alt="Camiseta ${name}" width="604" height="751" loading="lazy" class="block w-full h-auto">
+          <img data-foto="camiseta-${i + 1}" src="images/camiseta-modelo-${i + 1}.jpg" alt="Camiseta ${name}" width="604" height="751" loading="lazy" class="block w-full h-auto">
         </div>
         <p class="mt-3 font-serif text-lg text-gold-300 text-center">${name}</p>
         <p class="js-price font-serif text-3xl text-gold-400 mt-1" data-kind="camiseta">${brl(SHIRT_PRICE)}</p>
@@ -388,7 +389,7 @@ mugBlock.innerHTML = `
     ${shirts.map((name, i) => `
       <div class="flex flex-col items-center">
         <div class="w-full max-w-[340px] rounded-2xl overflow-hidden border border-gold-400/25 shadow-[0_14px_30px_rgba(0,0,0,.55)]">
-          <img src="images/caneca-modelo-${i + 1}.jpg" alt="Caneca ${name}" width="796" height="708" loading="lazy" class="block w-full h-auto">
+          <img data-foto="caneca-${i + 1}" src="images/caneca-modelo-${i + 1}.jpg" alt="Caneca ${name}" width="796" height="708" loading="lazy" class="block w-full h-auto">
         </div>
         <p class="mt-3 font-serif text-lg text-gold-300 text-center">${name}</p>
         <p class="js-price font-serif text-3xl text-gold-400 mt-1" data-kind="caneca">${brl(MUG_PRICE)}</p>
@@ -430,6 +431,17 @@ window.staticTestimonialsReady = (async () => {
   document.addEventListener('keydown', e => e.key === 'Escape' && lb.classList.add('hidden'));
 })();
 
+
+// Fotos trocadas pela admin (site-auth.js chama esta função). Sem foto no banco, vale a imagem original.
+window.setFotos = m => {
+  document.querySelectorAll('img[data-foto]').forEach(img => {
+    if (!img.dataset.orig) img.dataset.orig = img.getAttribute('src');
+    const novo = m && m[img.dataset.foto];
+    const alvo = novo || img.dataset.orig;
+    if (img.getAttribute('src') !== alvo) img.src = alvo;
+  });
+};
+if (window.__fotos) window.setFotos(window.__fotos);
 
 // Preços vindos do banco (site-auth.js chama esta função quando o admin altera)
 window.setPrices = p => {

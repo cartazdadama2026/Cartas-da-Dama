@@ -1,5 +1,5 @@
 // Interface de login do site: botão 🧙‍♀️, modal, menu do usuário e depoimentos vindos do Firestore.
-import { configured, onUser, signInGoogle, logout, watchTestimonials, watchPrices, createOrder, authMsg } from './firebase.js';
+import { configured, onUser, signInGoogle, logout, watchTestimonials, watchPrices, listPhotos, createOrder, authMsg } from './firebase.js';
 
 const $ = id => document.getElementById(id);
 const loginBtns = document.querySelectorAll('.js-login');
@@ -59,6 +59,9 @@ onUser(paint);
 
 // Preços definidos pela admin (em tempo real)
 if (configured) watchPrices(p => window.setPrices && window.setPrices(p), e => console.warn('Preços indisponíveis:', e.message));
+
+// Fotos dos produtos trocadas pela admin (leitura única ao abrir o site)
+if (configured) listPhotos().then(m => { window.__fotos = m; if (window.setFotos) window.setFotos(m); }).catch(e => console.warn('Fotos indisponíveis:', e.message));
 
 // Depoimentos: os do Firestore (em tempo real) primeiro, depois os fixos de depoimentos.json
 (async () => {
